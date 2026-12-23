@@ -1,4 +1,4 @@
-# StudySphere
+# FSD-project-sem3--StudySphere# StudySphere
 
 StudySphere is a MERN stack personal study dashboard for managing tasks. It uses JWT authentication, MongoDB Atlas persistence, and a responsive React/Vite interface.
 
