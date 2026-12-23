@@ -1,0 +1,650 @@
+
+import { useState, useEffect } from "react";
+import Register from "./pages/Register";
+import Login from "./pages/Login";
+
+import {
+  LayoutDashboard,
+  CheckSquare,
+  UserRound,
+  Search,
+  Bell,
+  Plus,
+  Clock,
+  CheckCircle2,
+  Target,
+  Flame,
+  Trash2,
+  GraduationCap,
+  Menu,
+  X
+} from "lucide-react";
+
+import "./App.css";
+
+const API_BASE_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/$/, "");
+
+function App() {
+  const [isRegister, setIsRegister] = useState(false);
+
+  const [isLoggedIn, setIsLoggedIn] = useState(
+    () => Boolean(localStorage.getItem("token"))
+  );
+
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user"));
+    } catch {
+      return null;
+    }
+  });
+
+  const [tasks, setTasks] = useState([]);
+  const [newTask, setNewTask] = useState("");
+  const [showInput, setShowInput] = useState(false);
+  const [taskError, setTaskError] = useState("");
+  const [isSavingTask, setIsSavingTask] = useState(false);
+  const [filter, setFilter] = useState("All");
+  const [activePage, setActivePage] = useState("Dashboard");
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // Fetch tasks from MongoDB
+  useEffect(() => {
+    if (!isLoggedIn) return;
+
+    async function fetchTasks() {
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/tasks`, {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`
+          }
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          setTasks(data);
+        } else if (response.status === 401) {
+          logout();
+          alert(data.message || "Please login again.");
+        } else {
+          console.error("Fetch tasks failed:", data);
+        }
+      } catch (error) {
+        console.error("Fetch tasks error:", error);
+        alert("Unable to load tasks. Check your backend connection.");
+      }
+    }
+
+    fetchTasks();
+  }, [isLoggedIn]);
+
+  const completed = tasks.filter(task => task.completed).length;
+  const pending = tasks.length - completed;
+
+  // Add task
+  async function addTask() {
+    if (!newTask.trim() || isSavingTask) return;
+
+    setTaskError("");
+    setIsSavingTask(true);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/tasks`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`
+        },
+        body: JSON.stringify({
+          title: newTask.trim(),
+          description: ""
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setTasks(prev => [...prev, data]);
+        setNewTask("");
+        setShowInput(false);
+      } else if (response.status === 401) {
+        logout();
+        setTaskError("Session expired. Please login again.");
+      } else {
+        setTaskError(data.message || "Unable to save task.");
+      }
+    } catch (error) {
+      console.error(error);
+      setTaskError("Unable to connect to the backend.");
+    } finally {
+      setIsSavingTask(false);
+    }
+  }
+
+  // Complete or reopen task
+  async function toggleTask(id) {
+    const task = tasks.find(item => item._id === id);
+    if (!task) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/tasks/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`
+        },
+        body: JSON.stringify({
+          title: task.title,
+          description: task.description || "",
+          completed: !task.completed
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setTasks(prev =>
+          prev.map(item => item._id === id ? data : item)
+        );
+      } else if (response.status === 401) {
+        logout();
+        alert("Session expired. Please login again.");
+      } else {
+        alert(data.message || "Unable to update task.");
+      }
+    } catch (error) {
+      console.error(error);
+      alert("Unable to update task.");
+    }
+  }
+
+  // Delete task
+  async function deleteTask(id) {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/tasks/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("token")}`
+        }
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setTasks(prev => prev.filter(task => task._id !== id));
+      } else if (response.status === 401) {
+        logout();
+        alert("Session expired. Please login again.");
+      } else {
+        alert(data.message || "Unable to delete task.");
+      }
+    } catch (error) {
+      console.error(error);
+      alert("Unable to delete task.");
+    }
+  }
+
+  const filteredTasks = tasks.filter(task => {
+    if (filter === "Completed") return task.completed;
+    if (filter === "Pending") return !task.completed;
+    return true;
+  });
+
+  const navigation = [
+    { name: "Dashboard", icon: LayoutDashboard },
+    { name: "My Tasks", icon: CheckSquare },
+    { name: "Profile", icon: UserRound }
+  ];
+
+  function logout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setCurrentUser(null);
+    setTasks([]);
+    setIsLoggedIn(false);
+    setActivePage("Dashboard");
+  }
+
+  // Login and registration
+  if (!isLoggedIn) {
+    if (isRegister) {
+      return (
+        <Register onRegister={() => setIsRegister(false)} />
+      );
+    }
+
+    return (
+      <Login
+        onLogin={() => {
+          try {
+            setCurrentUser(JSON.parse(localStorage.getItem("user")));
+          } catch {
+            setCurrentUser(null);
+          }
+          setIsLoggedIn(true);
+        }}
+        onRegister={() => setIsRegister(true)}
+      />
+    );
+  }
+
+  // Task list section
+  const taskSection = (
+    <section className="tasks-section">
+      <div className="section-header">
+        <div>
+          <h2>My Tasks</h2>
+          <p>Organise your work and stay on track.</p>
+        </div>
+
+        <button
+          className="add-button"
+          onClick={() => {
+            setTaskError("");
+            setShowInput(!showInput);
+          }}
+        >
+          <Plus size={18} /> Add Task
+        </button>
+      </div>
+
+      {showInput && (
+        <div className="add-task-form">
+          <input
+            value={newTask}
+            onChange={e => setNewTask(e.target.value)}
+            onKeyDown={e => e.key === "Enter" && addTask()}
+            placeholder="Enter your task..."
+            autoFocus
+          />
+
+          <button onClick={addTask} disabled={isSavingTask}>
+            {isSavingTask ? "Saving..." : "Save"}
+          </button>
+
+          <button
+            className="cancel-button"
+            onClick={() => {
+              setShowInput(false);
+              setTaskError("");
+            }}
+          >
+            Cancel
+          </button>
+
+          {taskError && (
+            <p className="task-error" role="alert">
+              {taskError}
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="filter-tabs">
+        {["All", "Pending", "Completed"].map(tab => (
+          <button
+            key={tab}
+            className={filter === tab ? "selected" : ""}
+            onClick={() => setFilter(tab)}
+          >
+            {tab}
+          </button>
+        ))}
+      </div>
+
+      <div className="task-list">
+        {filteredTasks.length === 0 ? (
+          <div className="empty-state">
+            No tasks here. Add a new task to get started!
+          </div>
+        ) : (
+          filteredTasks.map(task => (
+            <div
+              className={`task-item ${task.completed ? "task-done" : ""}`}
+              key={task._id}
+            >
+              <button
+                className={`task-check ${task.completed ? "checked" : ""}`}
+                onClick={() => toggleTask(task._id)}
+              >
+                {task.completed && <CheckCircle2 size={19} />}
+              </button>
+
+              <div className="task-info">
+                <h3>{task.title}</h3>
+                <p>
+                  Personal Study · {
+                    task.createdAt
+                      ? new Date(task.createdAt).toLocaleDateString()
+                      : "Today"
+                  }
+                </p>
+              </div>
+
+              <span
+                className={`task-status ${
+                  task.completed ? "status-done" : "status-pending"
+                }`}
+              >
+                {task.completed ? "Completed" : "Pending"}
+              </span>
+
+              <button
+                className="delete-button"
+                onClick={() => deleteTask(task._id)}
+              >
+                <Trash2 size={17} />
+              </button>
+            </div>
+          ))
+        )}
+      </div>
+    </section>
+  );
+
+  return (
+    <div className="app-container">
+
+      {/* Sidebar */}
+      <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
+        <div className="brand">
+          <div className="brand-icon">
+            <GraduationCap size={25} />
+          </div>
+
+          <h2>
+            Study<span>Sphere</span>
+          </h2>
+
+          <button
+            className="close-menu"
+            onClick={() => setMenuOpen(false)}
+          >
+            <X />
+          </button>
+        </div>
+
+        <p className="nav-heading">MENU</p>
+
+        <nav>
+          {navigation.map(item => {
+            const Icon = item.icon;
+
+            return (
+              <button
+                key={item.name}
+                className={`nav-item ${
+                  activePage === item.name ? "active" : ""
+                }`}
+                onClick={() => {
+                  setActivePage(item.name);
+                  setMenuOpen(false);
+                }}
+              >
+                <Icon size={19} />
+                {item.name}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="upgrade-card">
+            <Target size={25} />
+            <h3>Stay focused!</h3>
+            <p>Small steps every day lead to big achievements.</p>
+          </div>
+
+          <div className="profile">
+            <div className="avatar">
+              {currentUser?.name?.charAt(0)?.toUpperCase() || "S"}
+            </div>
+
+            <div className="profile-info">
+              <strong>{currentUser?.name || "Student"}</strong>
+              <p>Free Account</p>
+            </div>
+
+            <button
+              type="button"
+              className="logout-button"
+              onClick={logout}
+            >
+              Logout
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main content */}
+      <main className="main-content">
+        <header className="topbar">
+          <button
+            className="menu-button"
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            <Menu />
+          </button>
+
+          <div className="breadcrumb">
+            My Workspace / <strong>{activePage}</strong>
+          </div>
+
+          <div className="top-actions">
+            <div className="search-box">
+              <Search size={17} />
+              <input placeholder="Search anything..." />
+            </div>
+
+            <button className="notification">
+              <Bell size={20} />
+            </button>
+
+            <div className="avatar small-avatar">
+              {currentUser?.name?.charAt(0)?.toUpperCase() || "S"}
+            </div>
+          </div>
+        </header>
+
+        {/* Dashboard */}
+        {activePage === "Dashboard" && (
+          <section className="dashboard">
+            <div className="welcome-section">
+              <div>
+                <p className="date-label">
+                  YOUR PERSONAL STUDY SPACE
+                </p>
+
+                <h1>
+                  Welcome back, {currentUser?.name || "Student"}! 👋
+                </h1>
+
+                <p className="welcome-subtitle">
+                  Ready to make today productive? Let's get things done.
+                </p>
+              </div>
+
+              <div className="welcome-icon">📚</div>
+            </div>
+
+            <div className="stats-grid">
+              <div className="stat-card">
+                <div className="stat-icon purple">
+                  <CheckSquare />
+                </div>
+                <div>
+                  <p>Total Tasks</p>
+                  <h2>{tasks.length}</h2>
+                  <span>All your study tasks</span>
+                </div>
+              </div>
+
+              <div className="stat-card">
+                <div className="stat-icon green">
+                  <CheckCircle2 />
+                </div>
+                <div>
+                  <p>Completed</p>
+                  <h2>{completed}</h2>
+                  <span>Tasks finished</span>
+                </div>
+              </div>
+
+              <div className="stat-card">
+                <div className="stat-icon orange">
+                  <Clock />
+                </div>
+                <div>
+                  <p>Pending</p>
+                  <h2>{pending}</h2>
+                  <span>Tasks to complete</span>
+                </div>
+              </div>
+
+              <div className="stat-card">
+                <div className="stat-icon pink">
+                  <Flame />
+                </div>
+                <div>
+                  <p>Study Streak</p>
+                  <h2>5 Days</h2>
+                  <span>Keep it going!</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="content-grid">
+              {taskSection}
+
+              <aside className="progress-section">
+                <h2>Study Progress</h2>
+                <p>Your productivity overview</p>
+
+                <div
+                  className="progress-circle"
+                  style={{
+                    "--progress": `${
+                      tasks.length
+                        ? completed / tasks.length * 100
+                        : 0
+                    }%`
+                  }}
+                >
+                  <div className="progress-inner">
+                    <h2>
+                      {tasks.length
+                        ? Math.round(completed / tasks.length * 100)
+                        : 0}%
+                    </h2>
+                    <span>Completed</span>
+                  </div>
+                </div>
+
+                <div className="progress-details">
+                  <div>
+                    <span className="dot purple-dot"></span>
+                    Completed
+                    <strong>{completed}</strong>
+                  </div>
+
+                  <div>
+                    <span className="dot orange-dot"></span>
+                    Pending
+                    <strong>{pending}</strong>
+                  </div>
+                </div>
+
+                <div className="motivation">
+                  <span>💡</span>
+                  <p>
+                    Consistency is more important than perfection.
+                    Keep going!
+                  </p>
+                </div>
+              </aside>
+            </div>
+
+            <footer>
+              <p>© 2026 StudySphere. Made for students, with care. 💜</p>
+            </footer>
+          </section>
+        )}
+
+        {/* My Tasks */}
+        {activePage === "My Tasks" && (
+          <section className="dashboard">
+            <div className="welcome-section">
+              <div>
+                <p className="date-label">YOUR PERSONAL STUDY SPACE</p>
+                <h1>My Tasks</h1>
+                <p className="welcome-subtitle">
+                  Manage your pending and completed tasks.
+                </p>
+              </div>
+              <div className="welcome-icon">📝</div>
+            </div>
+
+            {taskSection}
+          </section>
+        )}
+
+        {/* Profile */}
+        {activePage === "Profile" && (
+          <section className="dashboard">
+            <div className="welcome-section">
+              <div>
+                <p className="date-label">YOUR ACCOUNT</p>
+                <h1>My Profile</h1>
+                <p className="welcome-subtitle">
+                  Your StudySphere account information.
+                </p>
+              </div>
+              <div className="welcome-icon">👤</div>
+            </div>
+
+            <div className="tasks-section">
+              <div className="section-header">
+                <div>
+                  <h2>Personal Information</h2>
+                  <p>Your registered account details.</p>
+                </div>
+              </div>
+
+              <div className="task-list">
+                <div className="task-item">
+                  <div className="avatar">
+                    {currentUser?.name?.charAt(0)?.toUpperCase() || "S"}
+                  </div>
+                  <div className="task-info">
+                    <h3>{currentUser?.name || "Student"}</h3>
+                    <p>Account Name</p>
+                  </div>
+                </div>
+
+                <div className="task-item">
+                  <div className="task-info">
+                    <h3>{currentUser?.email || "Email unavailable"}</h3>
+                    <p>Email Address</p>
+                  </div>
+                </div>
+
+                <div className="task-item">
+                  <div className="task-info">
+                    <h3>{tasks.length}</h3>
+                    <p>Total Tasks Created</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+      </main>
+    </div>
+  );
+}
+
+export default App;
