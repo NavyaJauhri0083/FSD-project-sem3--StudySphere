@@ -45,6 +45,7 @@ function App() {
 
   const [tasks, setTasks] = useState([]);
   const [newTask, setNewTask] = useState("");
+  const [newTaskPriority, setNewTaskPriority] = useState("Medium");
   const [showInput, setShowInput] = useState(false);
   const [taskError, setTaskError] = useState("");
   const [isSavingTask, setIsSavingTask] = useState(false);
@@ -65,6 +66,7 @@ function App() {
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editingTitle, setEditingTitle] = useState("");
   const [editingDescription, setEditingDescription] = useState("");
+  const [editingPriority, setEditingPriority] = useState("Medium");
   const [editError, setEditError] = useState("");
   const [isUpdatingTask, setIsUpdatingTask] = useState(false);
 
@@ -118,7 +120,8 @@ function App() {
         },
         body: JSON.stringify({
           title: newTask.trim(),
-          description: ""
+          description: "",
+          priority: newTaskPriority
         })
       });
 
@@ -127,6 +130,7 @@ function App() {
       if (response.ok) {
         setTasks(prev => [...prev, data]);
         setNewTask("");
+        setNewTaskPriority("Medium");
         setShowInput(false);
       } else if (response.status === 401) {
         logout();
@@ -184,6 +188,7 @@ function App() {
     setEditingTaskId(task._id);
     setEditingTitle(task.title);
     setEditingDescription(task.description || "");
+    setEditingPriority(task.priority || "Medium");
     setEditError("");
   }
 
@@ -192,6 +197,7 @@ function App() {
     setEditingTaskId(null);
     setEditingTitle("");
     setEditingDescription("");
+    setEditingPriority("Medium");
     setEditError("");
   }
 
@@ -216,7 +222,8 @@ function App() {
         },
         body: JSON.stringify({
           title: editingTitle.trim(),
-          description: editingDescription.trim()
+          description: editingDescription.trim(),
+          priority: editingPriority
         })
       });
 
@@ -410,6 +417,16 @@ function App() {
             autoFocus
           />
 
+          <select
+            value={newTaskPriority}
+            onChange={e => setNewTaskPriority(e.target.value)}
+            aria-label="Task priority"
+          >
+            <option value="Low">Low Priority</option>
+            <option value="Medium">Medium Priority</option>
+            <option value="High">High Priority</option>
+          </select>
+
           <button onClick={addTask} disabled={isSavingTask}>
             {isSavingTask ? "Saving..." : "Save"}
           </button>
@@ -478,6 +495,16 @@ function App() {
                     placeholder="Task description (optional)"
                   />
 
+                  <select
+                    value={editingPriority}
+                    onChange={e => setEditingPriority(e.target.value)}
+                    aria-label="Edit task priority"
+                  >
+                    <option value="Low">Low Priority</option>
+                    <option value="Medium">Medium Priority</option>
+                    <option value="High">High Priority</option>
+                  </select>
+
                   {editError && (
                     <p role="alert" style={{ color: "red" }}>
                       {editError}
@@ -513,6 +540,31 @@ function App() {
                           : "Today"
                       }
                     </p>
+
+                    <span
+                      style={{
+                        display: "inline-block",
+                        marginTop: "6px",
+                        padding: "3px 9px",
+                        borderRadius: "12px",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                        backgroundColor:
+                          (task.priority || "Medium") === "High"
+                            ? "#fee2e2"
+                            : (task.priority || "Medium") === "Low"
+                              ? "#dcfce7"
+                              : "#fef3c7",
+                        color:
+                          (task.priority || "Medium") === "High"
+                            ? "#b91c1c"
+                            : (task.priority || "Medium") === "Low"
+                              ? "#166534"
+                              : "#92400e"
+                      }}
+                    >
+                      {task.priority || "Medium"} Priority
+                    </span>
                   </div>
 
                   <span

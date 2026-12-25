@@ -22,7 +22,7 @@ router.get("/", verifyToken, async (req, res) => {
 // CREATE A NEW TASK
 router.post("/", verifyToken, async (req, res) => {
     try {
-        const { title, description } = req.body;
+        const { title, description, priority } = req.body;
 
         if (typeof title !== "string" || !title.trim()) {
             return res.status(400).json({
@@ -30,9 +30,18 @@ router.post("/", verifyToken, async (req, res) => {
             });
         }
 
+        const allowedPriorities = ["Low", "Medium", "High"];
+
+        if (priority !== undefined && !allowedPriorities.includes(priority)) {
+            return res.status(400).json({
+                message: "Invalid task priority"
+            });
+        }
+
         const newTask = new Task({
             title: title.trim(),
             description: typeof description === "string" ? description.trim() : "",
+            priority: priority || "Medium",
             user: req.user.id
         });
 
@@ -49,7 +58,7 @@ router.post("/", verifyToken, async (req, res) => {
 // UPDATE OR EDIT A TASK
 router.put("/:id", verifyToken, async (req, res) => {
     try {
-        const { title, description, completed } = req.body;
+        const { title, description, completed, priority } = req.body;
 
         const updates = {};
 
@@ -64,11 +73,33 @@ router.put("/:id", verifyToken, async (req, res) => {
         }
 
         if (description !== undefined) {
-            updates.description = description;
+            if (typeof description !== "string") {
+                return res.status(400).json({
+                    message: "Invalid task description"
+                });
+            }
+
+            updates.description = description.trim();
         }
 
         if (completed !== undefined) {
+            if (typeof completed !== "boolean") {
+                return res.status(400).json({
+                    message: "Invalid completion status"
+                });
+            }
+
             updates.completed = completed;
+        }
+
+        if (priority !== undefined) {
+            if (!["Low", "Medium", "High"].includes(priority)) {
+                return res.status(400).json({
+                    message: "Invalid task priority"
+                });
+            }
+
+            updates.priority = priority;
         }
 
         const updatedTask = await Task.findOneAndUpdate(
