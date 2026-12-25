@@ -17,7 +17,9 @@ import {
   Trash2,
   GraduationCap,
   Menu,
-  X
+  X,
+  Pencil,
+  Save
 } from "lucide-react";
 
 import "./App.css";
@@ -46,6 +48,7 @@ function App() {
   const [showInput, setShowInput] = useState(false);
   const [taskError, setTaskError] = useState("");
   const [isSavingTask, setIsSavingTask] = useState(false);
+
   const [filter, setFilter] = useState("All");
   const [activePage, setActivePage] = useState("Dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -57,6 +60,13 @@ function App() {
   const [passwordMessage, setPasswordMessage] = useState("");
   const [passwordMessageType, setPasswordMessageType] = useState("");
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  // Edit task states
+  const [editingTaskId, setEditingTaskId] = useState(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [editingDescription, setEditingDescription] = useState("");
+  const [editError, setEditError] = useState("");
+  const [isUpdatingTask, setIsUpdatingTask] = useState(false);
 
   // Fetch tasks
   useEffect(() => {
@@ -169,6 +179,68 @@ function App() {
     }
   }
 
+  // Start editing
+  function startEditing(task) {
+    setEditingTaskId(task._id);
+    setEditingTitle(task.title);
+    setEditingDescription(task.description || "");
+    setEditError("");
+  }
+
+  // Cancel editing
+  function cancelEditing() {
+    setEditingTaskId(null);
+    setEditingTitle("");
+    setEditingDescription("");
+    setEditError("");
+  }
+
+  // Save edited task
+  async function saveEditedTask(id) {
+    if (!editingTitle.trim()) {
+      setEditError("Task title cannot be empty.");
+      return;
+    }
+
+    if (isUpdatingTask) return;
+
+    setIsUpdatingTask(true);
+    setEditError("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/tasks/${id}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`
+        },
+        body: JSON.stringify({
+          title: editingTitle.trim(),
+          description: editingDescription.trim()
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setTasks(prev =>
+          prev.map(task => task._id === id ? data : task)
+        );
+        cancelEditing();
+      } else if (response.status === 401) {
+        logout();
+        setEditError("Session expired. Please login again.");
+      } else {
+        setEditError(data.message || "Unable to edit task.");
+      }
+    } catch (error) {
+      console.error(error);
+      setEditError("Unable to connect to the server.");
+    } finally {
+      setIsUpdatingTask(false);
+    }
+  }
+
   // Delete task
   async function deleteTask(id) {
     try {
@@ -271,19 +343,15 @@ function App() {
       if (response.ok) {
         setPasswordMessage("Password changed successfully!");
         setPasswordMessageType("success");
-
         setCurrentPassword("");
         setNewPassword("");
         setConfirmNewPassword("");
-      } else if (response.status === 401) {
-        setPasswordMessage(data.message || "Your session has expired.");
-        setPasswordMessageType("error");
       } else {
         setPasswordMessage(data.message || "Unable to change password.");
         setPasswordMessageType("error");
       }
     } catch (error) {
-      console.error("Change password error:", error);
+      console.error(error);
       setPasswordMessage("Unable to connect to the server.");
       setPasswordMessageType("error");
     } finally {
@@ -390,35 +458,88 @@ function App() {
               <button
                 className={`task-check ${task.completed ? "checked" : ""}`}
                 onClick={() => toggleTask(task._id)}
+                disabled={editingTaskId === task._id}
               >
                 {task.completed && <CheckCircle2 size={19} />}
               </button>
 
-              <div className="task-info">
-                <h3>{task.title}</h3>
-                <p>
-                  Personal Study · {
-                    task.createdAt
-                      ? new Date(task.createdAt).toLocaleDateString()
-                      : "Today"
-                  }
-                </p>
-              </div>
+              {editingTaskId === task._id ? (
+                <div className="task-info" style={{ flex: 1 }}>
+                  <input
+                    value={editingTitle}
+                    onChange={e => setEditingTitle(e.target.value)}
+                    placeholder="Task title"
+                    autoFocus
+                  />
 
-              <span
-                className={`task-status ${
-                  task.completed ? "status-done" : "status-pending"
-                }`}
-              >
-                {task.completed ? "Completed" : "Pending"}
-              </span>
+                  <input
+                    value={editingDescription}
+                    onChange={e => setEditingDescription(e.target.value)}
+                    placeholder="Task description (optional)"
+                  />
 
-              <button
-                className="delete-button"
-                onClick={() => deleteTask(task._id)}
-              >
-                <Trash2 size={17} />
-              </button>
+                  {editError && (
+                    <p role="alert" style={{ color: "red" }}>
+                      {editError}
+                    </p>
+                  )}
+
+                  <div style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
+                    <button
+                      onClick={() => saveEditedTask(task._id)}
+                      disabled={isUpdatingTask}
+                    >
+                      <Save size={16} />
+                      {isUpdatingTask ? "Saving..." : "Save"}
+                    </button>
+
+                    <button
+                      className="cancel-button"
+                      onClick={cancelEditing}
+                      disabled={isUpdatingTask}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="task-info">
+                    <h3>{task.title}</h3>
+                    <p>
+                      {task.description || "Personal Study"} · {
+                        task.createdAt
+                          ? new Date(task.createdAt).toLocaleDateString()
+                          : "Today"
+                      }
+                    </p>
+                  </div>
+
+                  <span
+                    className={`task-status ${
+                      task.completed ? "status-done" : "status-pending"
+                    }`}
+                  >
+                    {task.completed ? "Completed" : "Pending"}
+                  </span>
+
+                  <button
+                    className="edit-button"
+                    onClick={() => startEditing(task)}
+                    title="Edit task"
+                  >
+                    <Pencil size={17} />
+                  </button>
+
+                  <button
+                    className="delete-button"
+                    onClick={() => deleteTask(task._id)}
+                    title="Delete task"
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                </>
+              )}
             </div>
           ))
         )}
@@ -715,7 +836,7 @@ function App() {
                 </div>
               </div>
 
-              {/* Change Password form */}
+              {/* Change Password */}
               <div className="tasks-section" style={{ marginTop: "25px" }}>
                 <div className="section-header">
                   <div>
