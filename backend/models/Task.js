@@ -14,6 +14,23 @@ const taskSchema = new mongoose.Schema(
             default: ""
         },
 
+        priority: {
+            type: String,
+            enum: ["Low", "Medium", "High"],
+            default: "Medium"
+        },
+
+        category: {
+            type: String,
+            enum: ["Study", "Assignment", "Personal", "Project", "Other"],
+            default: "Study"
+        },
+
+        dueDate: {
+            type: Date,
+            default: null
+        },
+
         completed: {
             type: Boolean,
             default: false
