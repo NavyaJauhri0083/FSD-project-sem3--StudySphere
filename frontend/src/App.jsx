@@ -50,7 +50,15 @@ function App() {
   const [activePage, setActivePage] = useState("Dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Fetch tasks from MongoDB
+  // Change password states
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [passwordMessageType, setPasswordMessageType] = useState("");
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  // Fetch tasks
   useEffect(() => {
     if (!isLoggedIn) return;
 
@@ -199,6 +207,7 @@ function App() {
     { name: "Profile", icon: UserRound }
   ];
 
+  // Logout
   function logout() {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -208,12 +217,84 @@ function App() {
     setActivePage("Dashboard");
   }
 
+  // Change password
+  async function changePassword(e) {
+    e.preventDefault();
+
+    setPasswordMessage("");
+    setPasswordMessageType("");
+
+    if (!currentPassword || !newPassword || !confirmNewPassword) {
+      setPasswordMessage("Please fill all password fields.");
+      setPasswordMessageType("error");
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      setPasswordMessage("New password must be at least 6 characters.");
+      setPasswordMessageType("error");
+      return;
+    }
+
+    if (newPassword !== confirmNewPassword) {
+      setPasswordMessage("New passwords do not match.");
+      setPasswordMessageType("error");
+      return;
+    }
+
+    if (currentPassword === newPassword) {
+      setPasswordMessage("New password must be different from current password.");
+      setPasswordMessageType("error");
+      return;
+    }
+
+    setIsChangingPassword(true);
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/auth/change-password`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("token")}`
+          },
+          body: JSON.stringify({
+            currentPassword,
+            newPassword
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setPasswordMessage("Password changed successfully!");
+        setPasswordMessageType("success");
+
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmNewPassword("");
+      } else if (response.status === 401) {
+        setPasswordMessage(data.message || "Your session has expired.");
+        setPasswordMessageType("error");
+      } else {
+        setPasswordMessage(data.message || "Unable to change password.");
+        setPasswordMessageType("error");
+      }
+    } catch (error) {
+      console.error("Change password error:", error);
+      setPasswordMessage("Unable to connect to the server.");
+      setPasswordMessageType("error");
+    } finally {
+      setIsChangingPassword(false);
+    }
+  }
+
   // Login and registration
   if (!isLoggedIn) {
     if (isRegister) {
-      return (
-        <Register onRegister={() => setIsRegister(false)} />
-      );
+      return <Register onRegister={() => setIsRegister(false)} />;
     }
 
     return (
@@ -231,7 +312,7 @@ function App() {
     );
   }
 
-  // Task list section
+  // Task list
   const taskSection = (
     <section className="tasks-section">
       <div className="section-header">
@@ -347,7 +428,6 @@ function App() {
 
   return (
     <div className="app-container">
-
       {/* Sidebar */}
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
@@ -454,14 +534,10 @@ function App() {
           <section className="dashboard">
             <div className="welcome-section">
               <div>
-                <p className="date-label">
-                  YOUR PERSONAL STUDY SPACE
-                </p>
-
+                <p className="date-label">YOUR PERSONAL STUDY SPACE</p>
                 <h1>
                   Welcome back, {currentUser?.name || "Student"}! 👋
                 </h1>
-
                 <p className="welcome-subtitle">
                   Ready to make today productive? Let's get things done.
                 </p>
@@ -637,6 +713,73 @@ function App() {
                     <p>Total Tasks Created</p>
                   </div>
                 </div>
+              </div>
+
+              {/* Change Password form */}
+              <div className="tasks-section" style={{ marginTop: "25px" }}>
+                <div className="section-header">
+                  <div>
+                    <h2>Change Password</h2>
+                    <p>Update your account password securely.</p>
+                  </div>
+                </div>
+
+                <form
+                  className="add-task-form"
+                  onSubmit={changePassword}
+                >
+                  <input
+                    type="password"
+                    placeholder="Current password"
+                    value={currentPassword}
+                    onChange={e => setCurrentPassword(e.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
+
+                  <input
+                    type="password"
+                    placeholder="New password (minimum 6 characters)"
+                    value={newPassword}
+                    onChange={e => setNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                    minLength={6}
+                    required
+                  />
+
+                  <input
+                    type="password"
+                    placeholder="Confirm new password"
+                    value={confirmNewPassword}
+                    onChange={e => setConfirmNewPassword(e.target.value)}
+                    autoComplete="new-password"
+                    required
+                  />
+
+                  <button
+                    type="submit"
+                    disabled={isChangingPassword}
+                  >
+                    {isChangingPassword
+                      ? "Changing..."
+                      : "Change Password"}
+                  </button>
+
+                  {passwordMessage && (
+                    <p
+                      role="alert"
+                      style={{
+                        color:
+                          passwordMessageType === "success"
+                            ? "green"
+                            : "red",
+                        marginTop: "10px"
+                      }}
+                    >
+                      {passwordMessage}
+                    </p>
+                  )}
+                </form>
               </div>
             </div>
           </section>

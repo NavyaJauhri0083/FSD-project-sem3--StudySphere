@@ -3,6 +3,7 @@ const express = require("express");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const User = require("../models/user");
+const verifyToken = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
@@ -15,30 +16,23 @@ router.post("/register", async (req, res) => {
         const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
 
         if (!normalizedName || !normalizedEmail || !password) {
-            return res.status(400).json({
-                message: "Please fill all fields"
-            });
+            return res.status(400).json({ message: "Please fill all fields" });
         }
 
-        if (password.length < 6) {
+        if (typeof password !== "string" || password.length < 6) {
             return res.status(400).json({
                 message: "Password must be at least 6 characters"
             });
         }
 
-        // Check if user already exists
         const existingUser = await User.findOne({ email: normalizedEmail });
 
         if (existingUser) {
-            return res.status(400).json({
-                message: "Email already registered"
-            });
+            return res.status(400).json({ message: "Email already registered" });
         }
 
-        // Hash password
         const hashedPassword = await bcrypt.hash(password, 10);
 
-        // Create new user
         const newUser = new User({
             name: normalizedName,
             email: normalizedEmail,
@@ -47,15 +41,12 @@ router.post("/register", async (req, res) => {
 
         await newUser.save();
 
-        res.status(201).json({
-            message: "Registration successful!"
-        });
+        res.status(201).json({ message: "Registration successful!" });
 
     } catch (error) {
         if (error.code === 11000) {
             return res.status(400).json({ message: "Email already registered" });
         }
-
         res.status(500).json({ message: "Unable to register user" });
     }
 });
@@ -73,25 +64,14 @@ router.post("/login", async (req, res) => {
             });
         }
 
-        // Find user by email
         const user = await User.findOne({ email: normalizedEmail });
 
-        if (!user) {
+        if (!user || !(await bcrypt.compare(password, user.password))) {
             return res.status(400).json({
                 message: "Invalid email or password"
             });
         }
 
-        // Compare password
-        const isMatch = await bcrypt.compare(password, user.password);
-
-        if (!isMatch) {
-            return res.status(400).json({
-                message: "Invalid email or password"
-            });
-        }
-
-        // Generate JWT token
         const token = jwt.sign(
             { id: user._id },
             process.env.JWT_SECRET,
@@ -110,6 +90,48 @@ router.post("/login", async (req, res) => {
 
     } catch (error) {
         res.status(500).json({ message: "Unable to login" });
+    }
+});
+
+
+// CHANGE PASSWORD
+router.put("/change-password", verifyToken, async (req, res) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({
+                message: "Please fill all fields"
+            });
+        }
+
+        if (typeof newPassword !== "string" || newPassword.length < 6) {
+            return res.status(400).json({
+                message: "New password must be at least 6 characters"
+            });
+        }
+
+        const user = await User.findById(req.user.id);
+
+        if (!user) {
+            return res.status(404).json({ message: "User not found" });
+        }
+
+        const isMatch = await bcrypt.compare(currentPassword, user.password);
+
+        if (!isMatch) {
+            return res.status(400).json({
+                message: "Current password is incorrect"
+            });
+        }
+
+        user.password = await bcrypt.hash(newPassword, 10);
+        await user.save();
+
+        res.json({ message: "Password changed successfully!" });
+
+    } catch (error) {
+        res.status(500).json({ message: "Unable to change password" });
     }
 });
 
