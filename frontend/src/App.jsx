@@ -46,6 +46,7 @@ function App() {
   const [tasks, setTasks] = useState([]);
   const [newTask, setNewTask] = useState("");
   const [newTaskPriority, setNewTaskPriority] = useState("Medium");
+  const [newTaskCategory, setNewTaskCategory] = useState("Study");
   const [newTaskDueDate, setNewTaskDueDate] = useState("");
   const [showInput, setShowInput] = useState(false);
   const [taskError, setTaskError] = useState("");
@@ -68,6 +69,7 @@ function App() {
   const [editingTitle, setEditingTitle] = useState("");
   const [editingDescription, setEditingDescription] = useState("");
   const [editingPriority, setEditingPriority] = useState("Medium");
+  const [editingCategory, setEditingCategory] = useState("Study");
   const [editingDueDate, setEditingDueDate] = useState("");
   const [editError, setEditError] = useState("");
   const [isUpdatingTask, setIsUpdatingTask] = useState(false);
@@ -124,6 +126,7 @@ function App() {
           title: newTask.trim(),
           description: "",
           priority: newTaskPriority,
+          category: newTaskCategory,
           dueDate: newTaskDueDate || null
         })
       });
@@ -134,6 +137,7 @@ function App() {
         setTasks(prev => [...prev, data]);
         setNewTask("");
         setNewTaskPriority("Medium");
+        setNewTaskCategory("Study");
         setNewTaskDueDate("");
         setShowInput(false);
       } else if (response.status === 401) {
@@ -193,6 +197,7 @@ function App() {
     setEditingTitle(task.title);
     setEditingDescription(task.description || "");
     setEditingPriority(task.priority || "Medium");
+    setEditingCategory(task.category || "Study");
     setEditingDueDate(task.dueDate ? String(task.dueDate).slice(0, 10) : "");
     setEditError("");
   }
@@ -203,6 +208,7 @@ function App() {
     setEditingTitle("");
     setEditingDescription("");
     setEditingPriority("Medium");
+    setEditingCategory("Study");
     setEditingDueDate("");
     setEditError("");
   }
@@ -230,6 +236,7 @@ function App() {
           title: editingTitle.trim(),
           description: editingDescription.trim(),
           priority: editingPriority,
+          category: editingCategory,
           dueDate: editingDueDate || null
         })
       });
@@ -434,6 +441,18 @@ function App() {
             <option value="High">High Priority</option>
           </select>
 
+          <select
+            value={newTaskCategory}
+            onChange={e => setNewTaskCategory(e.target.value)}
+            aria-label="Task category"
+          >
+            <option value="Study">Study</option>
+            <option value="Assignment">Assignment</option>
+            <option value="Personal">Personal</option>
+            <option value="Project">Project</option>
+            <option value="Other">Other</option>
+          </select>
+
           <input
             type="date"
             value={newTaskDueDate}
@@ -519,6 +538,18 @@ function App() {
                     <option value="High">High Priority</option>
                   </select>
 
+                  <select
+                    value={editingCategory}
+                    onChange={e => setEditingCategory(e.target.value)}
+                    aria-label="Edit task category"
+                  >
+                    <option value="Study">Study</option>
+                    <option value="Assignment">Assignment</option>
+                    <option value="Personal">Personal</option>
+                    <option value="Project">Project</option>
+                    <option value="Other">Other</option>
+                  </select>
+
                   <input
                     type="date"
                     value={editingDueDate}
@@ -585,6 +616,22 @@ function App() {
                       }}
                     >
                       {task.priority || "Medium"} Priority
+                    </span>
+
+                    <span
+                      style={{
+                        display: "inline-block",
+                        marginTop: "6px",
+                        marginLeft: "6px",
+                        padding: "3px 9px",
+                        borderRadius: "12px",
+                        fontSize: "12px",
+                        fontWeight: 600,
+                        backgroundColor: "#ede9fe",
+                        color: "#5b21b6"
+                      }}
+                    >
+                      {task.category || "Study"}
                     </span>
 
                     {task.dueDate && (

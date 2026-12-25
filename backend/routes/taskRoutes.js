@@ -5,7 +5,10 @@ const verifyToken = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// GET ALL TASKS OF LOGGED-IN USER
+const validPriorities = ["Low", "Medium", "High"];
+const validCategories = ["Study", "Assignment", "Personal", "Project", "Other"];
+
+// GET ALL TASKS
 router.get("/", verifyToken, async (req, res) => {
     try {
         const tasks = await Task.find({ user: req.user.id })
@@ -19,10 +22,10 @@ router.get("/", verifyToken, async (req, res) => {
     }
 });
 
-// CREATE A NEW TASK
+// CREATE TASK
 router.post("/", verifyToken, async (req, res) => {
     try {
-        const { title, description, priority, dueDate } = req.body;
+        const { title, description, priority, category, dueDate } = req.body;
 
         if (typeof title !== "string" || !title.trim()) {
             return res.status(400).json({
@@ -30,11 +33,15 @@ router.post("/", verifyToken, async (req, res) => {
             });
         }
 
-        const validPriorities = ["Low", "Medium", "High"];
-
         if (priority !== undefined && !validPriorities.includes(priority)) {
             return res.status(400).json({
                 message: "Invalid task priority"
+            });
+        }
+
+        if (category !== undefined && !validCategories.includes(category)) {
+            return res.status(400).json({
+                message: "Invalid task category"
             });
         }
 
@@ -54,6 +61,7 @@ router.post("/", verifyToken, async (req, res) => {
             title: title.trim(),
             description: typeof description === "string" ? description.trim() : "",
             priority: priority || "Medium",
+            category: category || "Study",
             dueDate: parsedDueDate,
             user: req.user.id
         });
@@ -68,10 +76,10 @@ router.post("/", verifyToken, async (req, res) => {
     }
 });
 
-// UPDATE OR EDIT A TASK
+// UPDATE TASK
 router.put("/:id", verifyToken, async (req, res) => {
     try {
-        const { title, description, completed, priority, dueDate } = req.body;
+        const { title, description, completed, priority, category, dueDate } = req.body;
 
         const updates = {};
 
@@ -106,8 +114,6 @@ router.put("/:id", verifyToken, async (req, res) => {
         }
 
         if (priority !== undefined) {
-            const validPriorities = ["Low", "Medium", "High"];
-
             if (!validPriorities.includes(priority)) {
                 return res.status(400).json({
                     message: "Invalid task priority"
@@ -115,6 +121,16 @@ router.put("/:id", verifyToken, async (req, res) => {
             }
 
             updates.priority = priority;
+        }
+
+        if (category !== undefined) {
+            if (!validCategories.includes(category)) {
+                return res.status(400).json({
+                    message: "Invalid task category"
+                });
+            }
+
+            updates.category = category;
         }
 
         if (dueDate !== undefined) {
@@ -159,7 +175,7 @@ router.put("/:id", verifyToken, async (req, res) => {
     }
 });
 
-// DELETE A TASK
+// DELETE TASK
 router.delete("/:id", verifyToken, async (req, res) => {
     try {
         const deletedTask = await Task.findOneAndDelete({
