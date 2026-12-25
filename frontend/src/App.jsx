@@ -1,25 +1,10 @@
-
 import { useState, useEffect } from "react";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 
 import {
-  LayoutDashboard,
-  CheckSquare,
-  UserRound,
-  Search,
-  Bell,
-  Plus,
-  Clock,
-  CheckCircle2,
-  Target,
-  Flame,
-  Trash2,
-  GraduationCap,
-  Menu,
-  X,
-  Pencil,
-  Save
+  LayoutDashboard, CheckSquare, UserRound, Search, Bell, Plus, Clock,
+  CheckCircle2, Target, Flame, Trash2, GraduationCap, Menu, X, Pencil, Save
 } from "lucide-react";
 
 import "./App.css";
@@ -30,11 +15,9 @@ const API_BASE_URL = (
 
 function App() {
   const [isRegister, setIsRegister] = useState(false);
-
   const [isLoggedIn, setIsLoggedIn] = useState(
     () => Boolean(localStorage.getItem("token"))
   );
-
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("user"));
@@ -53,10 +36,10 @@ function App() {
   const [isSavingTask, setIsSavingTask] = useState(false);
 
   const [filter, setFilter] = useState("All");
+  const [searchTerm, setSearchTerm] = useState("");
   const [activePage, setActivePage] = useState("Dashboard");
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Change password states
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
@@ -64,7 +47,6 @@ function App() {
   const [passwordMessageType, setPasswordMessageType] = useState("");
   const [isChangingPassword, setIsChangingPassword] = useState(false);
 
-  // Edit task states
   const [editingTaskId, setEditingTaskId] = useState(null);
   const [editingTitle, setEditingTitle] = useState("");
   const [editingDescription, setEditingDescription] = useState("");
@@ -74,7 +56,16 @@ function App() {
   const [editError, setEditError] = useState("");
   const [isUpdatingTask, setIsUpdatingTask] = useState(false);
 
-  // Fetch tasks
+  function logout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    setCurrentUser(null);
+    setTasks([]);
+    setIsLoggedIn(false);
+    setActivePage("Dashboard");
+    setSearchTerm("");
+  }
+
   useEffect(() => {
     if (!isLoggedIn) return;
 
@@ -85,7 +76,6 @@ function App() {
             Authorization: `Bearer ${localStorage.getItem("token")}`
           }
         });
-
         const data = await response.json();
 
         if (response.ok) {
@@ -108,10 +98,8 @@ function App() {
   const completed = tasks.filter(task => task.completed).length;
   const pending = tasks.length - completed;
 
-  // Add task
   async function addTask() {
     if (!newTask.trim() || isSavingTask) return;
-
     setTaskError("");
     setIsSavingTask(true);
 
@@ -130,7 +118,6 @@ function App() {
           dueDate: newTaskDueDate || null
         })
       });
-
       const data = await response.json();
 
       if (response.ok) {
@@ -154,7 +141,6 @@ function App() {
     }
   }
 
-  // Complete or reopen task
   async function toggleTask(id) {
     const task = tasks.find(item => item._id === id);
     if (!task) return;
@@ -169,16 +155,16 @@ function App() {
         body: JSON.stringify({
           title: task.title,
           description: task.description || "",
-          completed: !task.completed
+          completed: !task.completed,
+          priority: task.priority || "Medium",
+          category: task.category || "Study",
+          dueDate: task.dueDate || null
         })
       });
-
       const data = await response.json();
 
       if (response.ok) {
-        setTasks(prev =>
-          prev.map(item => item._id === id ? data : item)
-        );
+        setTasks(prev => prev.map(item => item._id === id ? data : item));
       } else if (response.status === 401) {
         logout();
         alert("Session expired. Please login again.");
@@ -191,7 +177,6 @@ function App() {
     }
   }
 
-  // Start editing
   function startEditing(task) {
     setEditingTaskId(task._id);
     setEditingTitle(task.title);
@@ -202,7 +187,6 @@ function App() {
     setEditError("");
   }
 
-  // Cancel editing
   function cancelEditing() {
     setEditingTaskId(null);
     setEditingTitle("");
@@ -213,13 +197,11 @@ function App() {
     setEditError("");
   }
 
-  // Save edited task
   async function saveEditedTask(id) {
     if (!editingTitle.trim()) {
       setEditError("Task title cannot be empty.");
       return;
     }
-
     if (isUpdatingTask) return;
 
     setIsUpdatingTask(true);
@@ -240,13 +222,10 @@ function App() {
           dueDate: editingDueDate || null
         })
       });
-
       const data = await response.json();
 
       if (response.ok) {
-        setTasks(prev =>
-          prev.map(task => task._id === id ? data : task)
-        );
+        setTasks(prev => prev.map(task => task._id === id ? data : task));
         cancelEditing();
       } else if (response.status === 401) {
         logout();
@@ -262,7 +241,6 @@ function App() {
     }
   }
 
-  // Delete task
   async function deleteTask(id) {
     try {
       const response = await fetch(`${API_BASE_URL}/api/tasks/${id}`, {
@@ -271,7 +249,6 @@ function App() {
           Authorization: `Bearer ${localStorage.getItem("token")}`
         }
       });
-
       const data = await response.json();
 
       if (response.ok) {
@@ -289,9 +266,19 @@ function App() {
   }
 
   const filteredTasks = tasks.filter(task => {
-    if (filter === "Completed") return task.completed;
-    if (filter === "Pending") return !task.completed;
-    return true;
+    const matchesStatus =
+      filter === "All" ||
+      (filter === "Completed" && task.completed) ||
+      (filter === "Pending" && !task.completed);
+
+    const query = searchTerm.trim().toLowerCase();
+    const matchesSearch =
+      !query ||
+      (task.title || "").toLowerCase().includes(query) ||
+      (task.description || "").toLowerCase().includes(query) ||
+      (task.category || "Study").toLowerCase().includes(query);
+
+    return matchesStatus && matchesSearch;
   });
 
   const navigation = [
@@ -300,20 +287,8 @@ function App() {
     { name: "Profile", icon: UserRound }
   ];
 
-  // Logout
-  function logout() {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    setCurrentUser(null);
-    setTasks([]);
-    setIsLoggedIn(false);
-    setActivePage("Dashboard");
-  }
-
-  // Change password
   async function changePassword(e) {
     e.preventDefault();
-
     setPasswordMessage("");
     setPasswordMessageType("");
 
@@ -322,19 +297,16 @@ function App() {
       setPasswordMessageType("error");
       return;
     }
-
     if (newPassword.length < 6) {
       setPasswordMessage("New password must be at least 6 characters.");
       setPasswordMessageType("error");
       return;
     }
-
     if (newPassword !== confirmNewPassword) {
       setPasswordMessage("New passwords do not match.");
       setPasswordMessageType("error");
       return;
     }
-
     if (currentPassword === newPassword) {
       setPasswordMessage("New password must be different from current password.");
       setPasswordMessageType("error");
@@ -342,23 +314,15 @@ function App() {
     }
 
     setIsChangingPassword(true);
-
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/auth/change-password`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${localStorage.getItem("token")}`
-          },
-          body: JSON.stringify({
-            currentPassword,
-            newPassword
-          })
-        }
-      );
-
+      const response = await fetch(`${API_BASE_URL}/api/auth/change-password`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`
+        },
+        body: JSON.stringify({ currentPassword, newPassword })
+      });
       const data = await response.json();
 
       if (response.ok) {
@@ -380,12 +344,8 @@ function App() {
     }
   }
 
-  // Login and registration
   if (!isLoggedIn) {
-    if (isRegister) {
-      return <Register onRegister={() => setIsRegister(false)} />;
-    }
-
+    if (isRegister) return <Register onRegister={() => setIsRegister(false)} />;
     return (
       <Login
         onLogin={() => {
@@ -401,7 +361,6 @@ function App() {
     );
   }
 
-  // Task list
   const taskSection = (
     <section className="tasks-section">
       <div className="section-header">
@@ -409,14 +368,10 @@ function App() {
           <h2>My Tasks</h2>
           <p>Organise your work and stay on track.</p>
         </div>
-
-        <button
-          className="add-button"
-          onClick={() => {
-            setTaskError("");
-            setShowInput(!showInput);
-          }}
-        >
+        <button className="add-button" onClick={() => {
+          setTaskError("");
+          setShowInput(!showInput);
+        }}>
           <Plus size={18} /> Add Task
         </button>
       </div>
@@ -430,618 +385,283 @@ function App() {
             placeholder="Enter your task..."
             autoFocus
           />
-
-          <select
-            value={newTaskPriority}
-            onChange={e => setNewTaskPriority(e.target.value)}
-            aria-label="Task priority"
-          >
+          <select value={newTaskPriority} onChange={e => setNewTaskPriority(e.target.value)} aria-label="Task priority">
             <option value="Low">Low Priority</option>
             <option value="Medium">Medium Priority</option>
             <option value="High">High Priority</option>
           </select>
-
-          <select
-            value={newTaskCategory}
-            onChange={e => setNewTaskCategory(e.target.value)}
-            aria-label="Task category"
-          >
+          <select value={newTaskCategory} onChange={e => setNewTaskCategory(e.target.value)} aria-label="Task category">
             <option value="Study">Study</option>
             <option value="Assignment">Assignment</option>
             <option value="Personal">Personal</option>
             <option value="Project">Project</option>
             <option value="Other">Other</option>
           </select>
-
-          <input
-            type="date"
-            value={newTaskDueDate}
-            onChange={e => setNewTaskDueDate(e.target.value)}
-            aria-label="Task due date"
-          />
-
-          <button onClick={addTask} disabled={isSavingTask}>
-            {isSavingTask ? "Saving..." : "Save"}
-          </button>
-
-          <button
-            className="cancel-button"
-            onClick={() => {
-              setShowInput(false);
-              setTaskError("");
-            }}
-          >
-            Cancel
-          </button>
-
-          {taskError && (
-            <p className="task-error" role="alert">
-              {taskError}
-            </p>
-          )}
+          <input type="date" value={newTaskDueDate} onChange={e => setNewTaskDueDate(e.target.value)} aria-label="Task due date" />
+          <button onClick={addTask} disabled={isSavingTask}>{isSavingTask ? "Saving..." : "Save"}</button>
+          <button className="cancel-button" onClick={() => {
+            setShowInput(false);
+            setTaskError("");
+          }}>Cancel</button>
+          {taskError && <p className="task-error" role="alert">{taskError}</p>}
         </div>
       )}
 
       <div className="filter-tabs">
         {["All", "Pending", "Completed"].map(tab => (
-          <button
-            key={tab}
-            className={filter === tab ? "selected" : ""}
-            onClick={() => setFilter(tab)}
-          >
+          <button key={tab} className={filter === tab ? "selected" : ""} onClick={() => setFilter(tab)}>
             {tab}
           </button>
         ))}
       </div>
 
+      <div className="task-search-input" style={{ display: "flex", alignItems: "center", gap: "10px", margin: "14px 0" }}>
+        <Search size={18} />
+        <input
+          type="search"
+          value={searchTerm}
+          onChange={e => setSearchTerm(e.target.value)}
+          placeholder="Search tasks by title, description or category..."
+          aria-label="Search tasks"
+          style={{ width: "100%", padding: "10px 12px", border: "1px solid #ddd", borderRadius: "8px" }}
+        />
+        {searchTerm && (
+          <button type="button" className="cancel-button" onClick={() => setSearchTerm("")}>
+            Clear
+          </button>
+        )}
+      </div>
+
       <div className="task-list">
         {filteredTasks.length === 0 ? (
           <div className="empty-state">
-            No tasks here. Add a new task to get started!
+            {searchTerm.trim()
+              ? `No tasks found for "${searchTerm}".`
+              : "No tasks here. Add a new task to get started!"}
           </div>
-        ) : (
-          filteredTasks.map(task => (
-            <div
-              className={`task-item ${task.completed ? "task-done" : ""}`}
-              key={task._id}
-            >
-              <button
-                className={`task-check ${task.completed ? "checked" : ""}`}
-                onClick={() => toggleTask(task._id)}
-                disabled={editingTaskId === task._id}
-              >
-                {task.completed && <CheckCircle2 size={19} />}
-              </button>
+        ) : filteredTasks.map(task => (
+          <div className={`task-item ${task.completed ? "task-done" : ""}`} key={task._id}>
+            <button className={`task-check ${task.completed ? "checked" : ""}`} onClick={() => toggleTask(task._id)} disabled={editingTaskId === task._id}>
+              {task.completed && <CheckCircle2 size={19} />}
+            </button>
 
-              {editingTaskId === task._id ? (
-                <div className="task-info" style={{ flex: 1 }}>
-                  <input
-                    value={editingTitle}
-                    onChange={e => setEditingTitle(e.target.value)}
-                    placeholder="Task title"
-                    autoFocus
-                  />
-
-                  <input
-                    value={editingDescription}
-                    onChange={e => setEditingDescription(e.target.value)}
-                    placeholder="Task description (optional)"
-                  />
-
-                  <select
-                    value={editingPriority}
-                    onChange={e => setEditingPriority(e.target.value)}
-                    aria-label="Edit task priority"
-                  >
-                    <option value="Low">Low Priority</option>
-                    <option value="Medium">Medium Priority</option>
-                    <option value="High">High Priority</option>
-                  </select>
-
-                  <select
-                    value={editingCategory}
-                    onChange={e => setEditingCategory(e.target.value)}
-                    aria-label="Edit task category"
-                  >
-                    <option value="Study">Study</option>
-                    <option value="Assignment">Assignment</option>
-                    <option value="Personal">Personal</option>
-                    <option value="Project">Project</option>
-                    <option value="Other">Other</option>
-                  </select>
-
-                  <input
-                    type="date"
-                    value={editingDueDate}
-                    onChange={e => setEditingDueDate(e.target.value)}
-                    aria-label="Edit task due date"
-                  />
-
-                  {editError && (
-                    <p role="alert" style={{ color: "red" }}>
-                      {editError}
+            {editingTaskId === task._id ? (
+              <div className="task-info" style={{ flex: 1 }}>
+                <input value={editingTitle} onChange={e => setEditingTitle(e.target.value)} placeholder="Task title" autoFocus />
+                <input value={editingDescription} onChange={e => setEditingDescription(e.target.value)} placeholder="Task description (optional)" />
+                <select value={editingPriority} onChange={e => setEditingPriority(e.target.value)} aria-label="Edit task priority">
+                  <option value="Low">Low Priority</option>
+                  <option value="Medium">Medium Priority</option>
+                  <option value="High">High Priority</option>
+                </select>
+                <select value={editingCategory} onChange={e => setEditingCategory(e.target.value)} aria-label="Edit task category">
+                  <option value="Study">Study</option>
+                  <option value="Assignment">Assignment</option>
+                  <option value="Personal">Personal</option>
+                  <option value="Project">Project</option>
+                  <option value="Other">Other</option>
+                </select>
+                <input type="date" value={editingDueDate} onChange={e => setEditingDueDate(e.target.value)} aria-label="Edit task due date" />
+                {editError && <p role="alert" style={{ color: "red" }}>{editError}</p>}
+                <div style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
+                  <button onClick={() => saveEditedTask(task._id)} disabled={isUpdatingTask}>
+                    <Save size={16} /> {isUpdatingTask ? "Saving..." : "Save"}
+                  </button>
+                  <button className="cancel-button" onClick={cancelEditing} disabled={isUpdatingTask}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="task-info">
+                  <h3>{task.title}</h3>
+                  <p>{task.description || "Personal Study"} · {task.createdAt ? new Date(task.createdAt).toLocaleDateString() : "Today"}</p>
+                  <span style={{
+                    display: "inline-block", marginTop: "6px", padding: "3px 9px",
+                    borderRadius: "12px", fontSize: "12px", fontWeight: 600,
+                    backgroundColor: (task.priority || "Medium") === "High" ? "#fee2e2" : (task.priority || "Medium") === "Low" ? "#dcfce7" : "#fef3c7",
+                    color: (task.priority || "Medium") === "High" ? "#b91c1c" : (task.priority || "Medium") === "Low" ? "#166534" : "#92400e"
+                  }}>
+                    {task.priority || "Medium"} Priority
+                  </span>
+                  <span style={{
+                    display: "inline-block", marginTop: "6px", marginLeft: "6px",
+                    padding: "3px 9px", borderRadius: "12px", fontSize: "12px",
+                    fontWeight: 600, backgroundColor: "#ede9fe", color: "#5b21b6"
+                  }}>
+                    {task.category || "Study"}
+                  </span>
+                  {task.dueDate && (
+                    <p style={{ marginTop: "6px", fontSize: "13px" }}>
+                      Due: {new Date(`${String(task.dueDate).slice(0, 10)}T00:00:00`).toLocaleDateString()}
+                      {!task.completed && String(task.dueDate).slice(0, 10) < (() => {
+                        const today = new Date();
+                        return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+                      })() && <strong style={{ color: "#dc2626", marginLeft: "8px" }}>Overdue</strong>}
                     </p>
                   )}
-
-                  <div style={{ display: "flex", gap: "8px", marginTop: "8px" }}>
-                    <button
-                      onClick={() => saveEditedTask(task._id)}
-                      disabled={isUpdatingTask}
-                    >
-                      <Save size={16} />
-                      {isUpdatingTask ? "Saving..." : "Save"}
-                    </button>
-
-                    <button
-                      className="cancel-button"
-                      onClick={cancelEditing}
-                      disabled={isUpdatingTask}
-                    >
-                      Cancel
-                    </button>
-                  </div>
                 </div>
-              ) : (
-                <>
-                  <div className="task-info">
-                    <h3>{task.title}</h3>
-                    <p>
-                      {task.description || "Personal Study"} · {
-                        task.createdAt
-                          ? new Date(task.createdAt).toLocaleDateString()
-                          : "Today"
-                      }
-                    </p>
-
-                    <span
-                      style={{
-                        display: "inline-block",
-                        marginTop: "6px",
-                        padding: "3px 9px",
-                        borderRadius: "12px",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        backgroundColor:
-                          (task.priority || "Medium") === "High"
-                            ? "#fee2e2"
-                            : (task.priority || "Medium") === "Low"
-                              ? "#dcfce7"
-                              : "#fef3c7",
-                        color:
-                          (task.priority || "Medium") === "High"
-                            ? "#b91c1c"
-                            : (task.priority || "Medium") === "Low"
-                              ? "#166534"
-                              : "#92400e"
-                      }}
-                    >
-                      {task.priority || "Medium"} Priority
-                    </span>
-
-                    <span
-                      style={{
-                        display: "inline-block",
-                        marginTop: "6px",
-                        marginLeft: "6px",
-                        padding: "3px 9px",
-                        borderRadius: "12px",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        backgroundColor: "#ede9fe",
-                        color: "#5b21b6"
-                      }}
-                    >
-                      {task.category || "Study"}
-                    </span>
-
-                    {task.dueDate && (
-                      <p style={{ marginTop: "6px", fontSize: "13px" }}>
-                        Due: {new Date(`${String(task.dueDate).slice(0, 10)}T00:00:00`).toLocaleDateString()}
-                        {!task.completed &&
-                          String(task.dueDate).slice(0, 10) <
-                            (() => {
-                              const today = new Date();
-                              return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-                            })() && (
-                            <strong style={{ color: "#dc2626", marginLeft: "8px" }}>
-                              Overdue
-                            </strong>
-                          )}
-                      </p>
-                    )}
-                  </div>
-
-                  <span
-                    className={`task-status ${
-                      task.completed ? "status-done" : "status-pending"
-                    }`}
-                  >
-                    {task.completed ? "Completed" : "Pending"}
-                  </span>
-
-                  <button
-                    className="edit-button"
-                    onClick={() => startEditing(task)}
-                    title="Edit task"
-                  >
-                    <Pencil size={17} />
-                  </button>
-
-                  <button
-                    className="delete-button"
-                    onClick={() => deleteTask(task._id)}
-                    title="Delete task"
-                  >
-                    <Trash2 size={17} />
-                  </button>
-                </>
-              )}
-            </div>
-          ))
-        )}
+                <span className={`task-status ${task.completed ? "status-done" : "status-pending"}`}>
+                  {task.completed ? "Completed" : "Pending"}
+                </span>
+                <button className="edit-button" onClick={() => startEditing(task)} title="Edit task"><Pencil size={17} /></button>
+                <button className="delete-button" onClick={() => deleteTask(task._id)} title="Delete task"><Trash2 size={17} /></button>
+              </>
+            )}
+          </div>
+        ))}
       </div>
     </section>
   );
 
   return (
     <div className="app-container">
-      {/* Sidebar */}
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="brand">
-          <div className="brand-icon">
-            <GraduationCap size={25} />
-          </div>
-
-          <h2>
-            Study<span>Sphere</span>
-          </h2>
-
-          <button
-            className="close-menu"
-            onClick={() => setMenuOpen(false)}
-          >
-            <X />
-          </button>
+          <div className="brand-icon"><GraduationCap size={25} /></div>
+          <h2>Study<span>Sphere</span></h2>
+          <button className="close-menu" onClick={() => setMenuOpen(false)}><X /></button>
         </div>
-
         <p className="nav-heading">MENU</p>
-
         <nav>
           {navigation.map(item => {
             const Icon = item.icon;
-
             return (
-              <button
-                key={item.name}
-                className={`nav-item ${
-                  activePage === item.name ? "active" : ""
-                }`}
-                onClick={() => {
-                  setActivePage(item.name);
-                  setMenuOpen(false);
-                }}
-              >
-                <Icon size={19} />
-                {item.name}
+              <button key={item.name} className={`nav-item ${activePage === item.name ? "active" : ""}`} onClick={() => {
+                setActivePage(item.name);
+                setMenuOpen(false);
+              }}>
+                <Icon size={19} /> {item.name}
               </button>
             );
           })}
         </nav>
-
         <div className="sidebar-bottom">
           <div className="upgrade-card">
             <Target size={25} />
             <h3>Stay focused!</h3>
             <p>Small steps every day lead to big achievements.</p>
           </div>
-
           <div className="profile">
-            <div className="avatar">
-              {currentUser?.name?.charAt(0)?.toUpperCase() || "S"}
-            </div>
-
+            <div className="avatar">{currentUser?.name?.charAt(0)?.toUpperCase() || "S"}</div>
             <div className="profile-info">
               <strong>{currentUser?.name || "Student"}</strong>
               <p>Free Account</p>
             </div>
-
-            <button
-              type="button"
-              className="logout-button"
-              onClick={logout}
-            >
-              Logout
-            </button>
+            <button type="button" className="logout-button" onClick={logout}>Logout</button>
           </div>
         </div>
       </aside>
 
-      {/* Main content */}
       <main className="main-content">
         <header className="topbar">
-          <button
-            className="menu-button"
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            <Menu />
-          </button>
-
-          <div className="breadcrumb">
-            My Workspace / <strong>{activePage}</strong>
-          </div>
-
+          <button className="menu-button" onClick={() => setMenuOpen(!menuOpen)}><Menu /></button>
+          <div className="breadcrumb">My Workspace / <strong>{activePage}</strong></div>
           <div className="top-actions">
             <div className="search-box">
               <Search size={17} />
-              <input placeholder="Search anything..." />
+              <input
+                placeholder="Search tasks..."
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                aria-label="Search tasks"
+              />
             </div>
-
-            <button className="notification">
-              <Bell size={20} />
-            </button>
-
-            <div className="avatar small-avatar">
-              {currentUser?.name?.charAt(0)?.toUpperCase() || "S"}
-            </div>
+            <button className="notification"><Bell size={20} /></button>
+            <div className="avatar small-avatar">{currentUser?.name?.charAt(0)?.toUpperCase() || "S"}</div>
           </div>
         </header>
 
-        {/* Dashboard */}
         {activePage === "Dashboard" && (
           <section className="dashboard">
             <div className="welcome-section">
               <div>
                 <p className="date-label">YOUR PERSONAL STUDY SPACE</p>
-                <h1>
-                  Welcome back, {currentUser?.name || "Student"}! 👋
-                </h1>
-                <p className="welcome-subtitle">
-                  Ready to make today productive? Let's get things done.
-                </p>
+                <h1>Welcome back, {currentUser?.name || "Student"}! 👋</h1>
+                <p className="welcome-subtitle">Ready to make today productive? Let's get things done.</p>
               </div>
-
               <div className="welcome-icon">📚</div>
             </div>
 
             <div className="stats-grid">
-              <div className="stat-card">
-                <div className="stat-icon purple">
-                  <CheckSquare />
-                </div>
-                <div>
-                  <p>Total Tasks</p>
-                  <h2>{tasks.length}</h2>
-                  <span>All your study tasks</span>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon green">
-                  <CheckCircle2 />
-                </div>
-                <div>
-                  <p>Completed</p>
-                  <h2>{completed}</h2>
-                  <span>Tasks finished</span>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon orange">
-                  <Clock />
-                </div>
-                <div>
-                  <p>Pending</p>
-                  <h2>{pending}</h2>
-                  <span>Tasks to complete</span>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon pink">
-                  <Flame />
-                </div>
-                <div>
-                  <p>Study Streak</p>
-                  <h2>5 Days</h2>
-                  <span>Keep it going!</span>
-                </div>
-              </div>
+              <div className="stat-card"><div className="stat-icon purple"><CheckSquare /></div><div><p>Total Tasks</p><h2>{tasks.length}</h2><span>All your study tasks</span></div></div>
+              <div className="stat-card"><div className="stat-icon green"><CheckCircle2 /></div><div><p>Completed</p><h2>{completed}</h2><span>Tasks finished</span></div></div>
+              <div className="stat-card"><div className="stat-icon orange"><Clock /></div><div><p>Pending</p><h2>{pending}</h2><span>Tasks to complete</span></div></div>
+              <div className="stat-card"><div className="stat-icon pink"><Flame /></div><div><p>Study Streak</p><h2>5 Days</h2><span>Keep it going!</span></div></div>
             </div>
 
             <div className="content-grid">
               {taskSection}
-
               <aside className="progress-section">
                 <h2>Study Progress</h2>
                 <p>Your productivity overview</p>
-
-                <div
-                  className="progress-circle"
-                  style={{
-                    "--progress": `${
-                      tasks.length
-                        ? completed / tasks.length * 100
-                        : 0
-                    }%`
-                  }}
-                >
+                <div className="progress-circle" style={{ "--progress": `${tasks.length ? completed / tasks.length * 100 : 0}%` }}>
                   <div className="progress-inner">
-                    <h2>
-                      {tasks.length
-                        ? Math.round(completed / tasks.length * 100)
-                        : 0}%
-                    </h2>
+                    <h2>{tasks.length ? Math.round(completed / tasks.length * 100) : 0}%</h2>
                     <span>Completed</span>
                   </div>
                 </div>
-
                 <div className="progress-details">
-                  <div>
-                    <span className="dot purple-dot"></span>
-                    Completed
-                    <strong>{completed}</strong>
-                  </div>
-
-                  <div>
-                    <span className="dot orange-dot"></span>
-                    Pending
-                    <strong>{pending}</strong>
-                  </div>
+                  <div><span className="dot purple-dot"></span>Completed<strong>{completed}</strong></div>
+                  <div><span className="dot orange-dot"></span>Pending<strong>{pending}</strong></div>
                 </div>
-
-                <div className="motivation">
-                  <span>💡</span>
-                  <p>
-                    Consistency is more important than perfection.
-                    Keep going!
-                  </p>
-                </div>
+                <div className="motivation"><span>💡</span><p>Consistency is more important than perfection. Keep going!</p></div>
               </aside>
             </div>
-
-            <footer>
-              <p>© 2026 StudySphere. Made for students, with care. 💜</p>
-            </footer>
+            <footer><p>© 2026 StudySphere. Made for students, with care. 💜</p></footer>
           </section>
         )}
 
-        {/* My Tasks */}
         {activePage === "My Tasks" && (
           <section className="dashboard">
             <div className="welcome-section">
               <div>
                 <p className="date-label">YOUR PERSONAL STUDY SPACE</p>
                 <h1>My Tasks</h1>
-                <p className="welcome-subtitle">
-                  Manage your pending and completed tasks.
-                </p>
+                <p className="welcome-subtitle">Manage your pending and completed tasks.</p>
               </div>
               <div className="welcome-icon">📝</div>
             </div>
-
             {taskSection}
           </section>
         )}
 
-        {/* Profile */}
         {activePage === "Profile" && (
           <section className="dashboard">
             <div className="welcome-section">
               <div>
                 <p className="date-label">YOUR ACCOUNT</p>
                 <h1>My Profile</h1>
-                <p className="welcome-subtitle">
-                  Your StudySphere account information.
-                </p>
+                <p className="welcome-subtitle">Your StudySphere account information.</p>
               </div>
               <div className="welcome-icon">👤</div>
             </div>
 
             <div className="tasks-section">
               <div className="section-header">
-                <div>
-                  <h2>Personal Information</h2>
-                  <p>Your registered account details.</p>
-                </div>
+                <div><h2>Personal Information</h2><p>Your registered account details.</p></div>
               </div>
-
               <div className="task-list">
                 <div className="task-item">
-                  <div className="avatar">
-                    {currentUser?.name?.charAt(0)?.toUpperCase() || "S"}
-                  </div>
-                  <div className="task-info">
-                    <h3>{currentUser?.name || "Student"}</h3>
-                    <p>Account Name</p>
-                  </div>
+                  <div className="avatar">{currentUser?.name?.charAt(0)?.toUpperCase() || "S"}</div>
+                  <div className="task-info"><h3>{currentUser?.name || "Student"}</h3><p>Account Name</p></div>
                 </div>
-
-                <div className="task-item">
-                  <div className="task-info">
-                    <h3>{currentUser?.email || "Email unavailable"}</h3>
-                    <p>Email Address</p>
-                  </div>
-                </div>
-
-                <div className="task-item">
-                  <div className="task-info">
-                    <h3>{tasks.length}</h3>
-                    <p>Total Tasks Created</p>
-                  </div>
-                </div>
+                <div className="task-item"><div className="task-info"><h3>{currentUser?.email || "Email unavailable"}</h3><p>Email Address</p></div></div>
+                <div className="task-item"><div className="task-info"><h3>{tasks.length}</h3><p>Total Tasks Created</p></div></div>
               </div>
 
-              {/* Change Password */}
               <div className="tasks-section" style={{ marginTop: "25px" }}>
-                <div className="section-header">
-                  <div>
-                    <h2>Change Password</h2>
-                    <p>Update your account password securely.</p>
-                  </div>
-                </div>
-
-                <form
-                  className="add-task-form"
-                  onSubmit={changePassword}
-                >
-                  <input
-                    type="password"
-                    placeholder="Current password"
-                    value={currentPassword}
-                    onChange={e => setCurrentPassword(e.target.value)}
-                    autoComplete="current-password"
-                    required
-                  />
-
-                  <input
-                    type="password"
-                    placeholder="New password (minimum 6 characters)"
-                    value={newPassword}
-                    onChange={e => setNewPassword(e.target.value)}
-                    autoComplete="new-password"
-                    minLength={6}
-                    required
-                  />
-
-                  <input
-                    type="password"
-                    placeholder="Confirm new password"
-                    value={confirmNewPassword}
-                    onChange={e => setConfirmNewPassword(e.target.value)}
-                    autoComplete="new-password"
-                    required
-                  />
-
-                  <button
-                    type="submit"
-                    disabled={isChangingPassword}
-                  >
-                    {isChangingPassword
-                      ? "Changing..."
-                      : "Change Password"}
-                  </button>
-
-                  {passwordMessage && (
-                    <p
-                      role="alert"
-                      style={{
-                        color:
-                          passwordMessageType === "success"
-                            ? "green"
-                            : "red",
-                        marginTop: "10px"
-                      }}
-                    >
-                      {passwordMessage}
-                    </p>
-                  )}
+                <div className="section-header"><div><h2>Change Password</h2><p>Update your account password securely.</p></div></div>
+                <form className="add-task-form" onSubmit={changePassword}>
+                  <input type="password" placeholder="Current password" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} autoComplete="current-password" required />
+                  <input type="password" placeholder="New password (minimum 6 characters)" value={newPassword} onChange={e => setNewPassword(e.target.value)} autoComplete="new-password" minLength={6} required />
+                  <input type="password" placeholder="Confirm new password" value={confirmNewPassword} onChange={e => setConfirmNewPassword(e.target.value)} autoComplete="new-password" required />
+                  <button type="submit" disabled={isChangingPassword}>{isChangingPassword ? "Changing..." : "Change Password"}</button>
+                  {passwordMessage && <p role="alert" style={{ color: passwordMessageType === "success" ? "green" : "red", marginTop: "10px" }}>{passwordMessage}</p>}
                 </form>
               </div>
             </div>
           </section>
         )}
-
       </main>
     </div>
   );
