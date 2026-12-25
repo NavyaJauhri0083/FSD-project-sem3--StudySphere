@@ -46,6 +46,7 @@ function App() {
   const [tasks, setTasks] = useState([]);
   const [newTask, setNewTask] = useState("");
   const [newTaskPriority, setNewTaskPriority] = useState("Medium");
+  const [newTaskDueDate, setNewTaskDueDate] = useState("");
   const [showInput, setShowInput] = useState(false);
   const [taskError, setTaskError] = useState("");
   const [isSavingTask, setIsSavingTask] = useState(false);
@@ -67,6 +68,7 @@ function App() {
   const [editingTitle, setEditingTitle] = useState("");
   const [editingDescription, setEditingDescription] = useState("");
   const [editingPriority, setEditingPriority] = useState("Medium");
+  const [editingDueDate, setEditingDueDate] = useState("");
   const [editError, setEditError] = useState("");
   const [isUpdatingTask, setIsUpdatingTask] = useState(false);
 
@@ -121,7 +123,8 @@ function App() {
         body: JSON.stringify({
           title: newTask.trim(),
           description: "",
-          priority: newTaskPriority
+          priority: newTaskPriority,
+          dueDate: newTaskDueDate || null
         })
       });
 
@@ -131,6 +134,7 @@ function App() {
         setTasks(prev => [...prev, data]);
         setNewTask("");
         setNewTaskPriority("Medium");
+        setNewTaskDueDate("");
         setShowInput(false);
       } else if (response.status === 401) {
         logout();
@@ -189,6 +193,7 @@ function App() {
     setEditingTitle(task.title);
     setEditingDescription(task.description || "");
     setEditingPriority(task.priority || "Medium");
+    setEditingDueDate(task.dueDate ? String(task.dueDate).slice(0, 10) : "");
     setEditError("");
   }
 
@@ -198,6 +203,7 @@ function App() {
     setEditingTitle("");
     setEditingDescription("");
     setEditingPriority("Medium");
+    setEditingDueDate("");
     setEditError("");
   }
 
@@ -223,7 +229,8 @@ function App() {
         body: JSON.stringify({
           title: editingTitle.trim(),
           description: editingDescription.trim(),
-          priority: editingPriority
+          priority: editingPriority,
+          dueDate: editingDueDate || null
         })
       });
 
@@ -427,6 +434,13 @@ function App() {
             <option value="High">High Priority</option>
           </select>
 
+          <input
+            type="date"
+            value={newTaskDueDate}
+            onChange={e => setNewTaskDueDate(e.target.value)}
+            aria-label="Task due date"
+          />
+
           <button onClick={addTask} disabled={isSavingTask}>
             {isSavingTask ? "Saving..." : "Save"}
           </button>
@@ -505,6 +519,13 @@ function App() {
                     <option value="High">High Priority</option>
                   </select>
 
+                  <input
+                    type="date"
+                    value={editingDueDate}
+                    onChange={e => setEditingDueDate(e.target.value)}
+                    aria-label="Edit task due date"
+                  />
+
                   {editError && (
                     <p role="alert" style={{ color: "red" }}>
                       {editError}
@@ -565,6 +586,22 @@ function App() {
                     >
                       {task.priority || "Medium"} Priority
                     </span>
+
+                    {task.dueDate && (
+                      <p style={{ marginTop: "6px", fontSize: "13px" }}>
+                        Due: {new Date(`${String(task.dueDate).slice(0, 10)}T00:00:00`).toLocaleDateString()}
+                        {!task.completed &&
+                          String(task.dueDate).slice(0, 10) <
+                            (() => {
+                              const today = new Date();
+                              return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+                            })() && (
+                            <strong style={{ color: "#dc2626", marginLeft: "8px" }}>
+                              Overdue
+                            </strong>
+                          )}
+                      </p>
+                    )}
                   </div>
 
                   <span

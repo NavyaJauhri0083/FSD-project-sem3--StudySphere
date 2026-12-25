@@ -22,7 +22,7 @@ router.get("/", verifyToken, async (req, res) => {
 // CREATE A NEW TASK
 router.post("/", verifyToken, async (req, res) => {
     try {
-        const { title, description, priority } = req.body;
+        const { title, description, priority, dueDate } = req.body;
 
         if (typeof title !== "string" || !title.trim()) {
             return res.status(400).json({
@@ -30,18 +30,31 @@ router.post("/", verifyToken, async (req, res) => {
             });
         }
 
-        const allowedPriorities = ["Low", "Medium", "High"];
+        const validPriorities = ["Low", "Medium", "High"];
 
-        if (priority !== undefined && !allowedPriorities.includes(priority)) {
+        if (priority !== undefined && !validPriorities.includes(priority)) {
             return res.status(400).json({
                 message: "Invalid task priority"
             });
+        }
+
+        let parsedDueDate = null;
+
+        if (dueDate) {
+            parsedDueDate = new Date(dueDate);
+
+            if (isNaN(parsedDueDate.getTime())) {
+                return res.status(400).json({
+                    message: "Invalid due date"
+                });
+            }
         }
 
         const newTask = new Task({
             title: title.trim(),
             description: typeof description === "string" ? description.trim() : "",
             priority: priority || "Medium",
+            dueDate: parsedDueDate,
             user: req.user.id
         });
 
@@ -58,7 +71,7 @@ router.post("/", verifyToken, async (req, res) => {
 // UPDATE OR EDIT A TASK
 router.put("/:id", verifyToken, async (req, res) => {
     try {
-        const { title, description, completed, priority } = req.body;
+        const { title, description, completed, priority, dueDate } = req.body;
 
         const updates = {};
 
@@ -75,11 +88,11 @@ router.put("/:id", verifyToken, async (req, res) => {
         if (description !== undefined) {
             if (typeof description !== "string") {
                 return res.status(400).json({
-                    message: "Invalid task description"
+                    message: "Invalid description"
                 });
             }
 
-            updates.description = description.trim();
+            updates.description = description;
         }
 
         if (completed !== undefined) {
@@ -93,13 +106,31 @@ router.put("/:id", verifyToken, async (req, res) => {
         }
 
         if (priority !== undefined) {
-            if (!["Low", "Medium", "High"].includes(priority)) {
+            const validPriorities = ["Low", "Medium", "High"];
+
+            if (!validPriorities.includes(priority)) {
                 return res.status(400).json({
                     message: "Invalid task priority"
                 });
             }
 
             updates.priority = priority;
+        }
+
+        if (dueDate !== undefined) {
+            if (dueDate === null || dueDate === "") {
+                updates.dueDate = null;
+            } else {
+                const parsedDueDate = new Date(dueDate);
+
+                if (isNaN(parsedDueDate.getTime())) {
+                    return res.status(400).json({
+                        message: "Invalid due date"
+                    });
+                }
+
+                updates.dueDate = parsedDueDate;
+            }
         }
 
         const updatedTask = await Task.findOneAndUpdate(
